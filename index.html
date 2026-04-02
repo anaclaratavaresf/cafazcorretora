@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cafaz Corretora — Fluxos Automatizados WhatsApp</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f2f5; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem 1rem; }
+  .container { width: 100%; max-width: 860px; }
+
+  .page-header { margin-bottom: 20px; }
+  .page-header h1 { font-size: 19px; font-weight: 700; color: #111; margin-bottom: 3px; }
+  .page-header p { font-size: 13px; color: #666; }
+
+  .main-tabs { display: flex; gap: 0; border-bottom: 2px solid #e0e0e0; margin-bottom: 24px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .main-tab { padding: 10px 18px; font-size: 12.5px; font-weight: 600; cursor: pointer; border: none; background: none; color: #888; border-bottom: 3px solid transparent; margin-bottom: -2px; transition: color .15s, border-color .15s; font-family: inherit; white-space: nowrap; }
+  .main-tab.active { color: #075e54; border-bottom-color: #075e54; }
+  .main-tab:hover:not(.active) { color: #333; }
+
+  .funnel-panel { display: none; }
+  .funnel-panel.active { display: block; }
+
+  .scene { display: flex; gap: 24px; align-items: flex-start; }
+  .phone-wrap { flex-shrink: 0; width: 272px; }
+  .phone { background: #111; border-radius: 36px; padding: 10px; border: 6px solid #222; }
+  .phone-screen { background: #ece5dd; border-radius: 28px; overflow: hidden; min-height: 530px; display: flex; flex-direction: column; }
+  .wapp-header { background: #075e54; padding: 10px 14px 10px 10px; display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #25d366; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  .header-name { font-size: 13px; font-weight: 500; color: #fff; }
+  .header-sub { font-size: 10px; color: rgba(255,255,255,.65); }
+  .messages { flex: 1; padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-x: hidden; max-height: 440px; }
+  .msg-row { opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease; }
+  .msg-row.visible { opacity: 1; transform: none; }
+  .msg-row.bot { align-self: flex-start; max-width: 91%; }
+  .msg-row.user { align-self: flex-end; max-width: 68%; }
+  .bubble { padding: 7px 10px 18px; border-radius: 8px; font-size: 11.5px; line-height: 1.55; color: #111; position: relative; }
+  .bubble.bot { background: #fff; border-radius: 3px 8px 8px 8px; }
+  .bubble.user { background: #dcf8c6; border-radius: 8px 3px 8px 8px; }
+  .btime { position: absolute; bottom: 4px; right: 8px; font-size: 9px; color: rgba(0,0,0,.4); white-space: nowrap; }
+  .tick { font-size: 9px; color: #53bdeb; margin-left: 2px; }
+  .evo-tag { font-size: 9px; color: #888; margin-bottom: 2px; padding-left: 2px; }
+  .silence-pill { align-self: center; background: rgba(0,0,0,.07); color: #555; font-size: 9.5px; padding: 3px 10px; border-radius: 20px; margin: 4px 0; }
+  .options { margin-top: 5px; border-top: 0.5px solid rgba(0,0,0,.1); padding-top: 5px; display: flex; flex-direction: column; gap: 3px; }
+  .opt { display: flex; align-items: flex-start; gap: 5px; font-size: 10.5px; color: #111; }
+  .opt-num { background: #25d366; color: #fff; border-radius: 3px; padding: 0 4px; font-size: 9px; font-weight: 500; flex-shrink: 0; margin-top: 1px; }
+  .qs { margin-top: 5px; display: flex; flex-direction: column; gap: 4px; }
+  .q { font-size: 10px; color: #111; line-height: 1.4; display: flex; gap: 4px; }
+
+  .typing-indicator { display: flex; gap: 3px; padding: 8px 12px; align-self: flex-start; }
+  .typing-indicator span { width: 6px; height: 6px; background: #999; border-radius: 50%; animation: typingBounce 1.4s infinite ease-in-out; }
+  .typing-indicator span:nth-child(2) { animation-delay: .2s; }
+  .typing-indicator span:nth-child(3) { animation-delay: .4s; }
+  @keyframes typingBounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-4px)} }
+
+  .right-panel { flex: 1; min-width: 0; }
+  .branch-row { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .branch-btn { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; cursor: pointer; border: 1.5px solid; transition: all .15s; font-family: inherit; }
+
+  .steps { display: flex; flex-direction: column; gap: 0; }
+  .step { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 8px 10px; border-radius: 10px; border: 0.5px solid transparent; transition: background .15s, border-color .15s; }
+  .step:hover { background: #eeeeea; }
+  .step.active { background: #eeeeea; border-color: rgba(0,0,0,.12); }
+  .step-dot-col { display: flex; flex-direction: column; align-items: center; padding-top: 3px; }
+  .step-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; transition: background .2s; }
+  .step-line { width: 2px; flex: 1; min-height: 22px; background: #ddd; margin: 3px 0; }
+  .step-body { flex: 1; min-width: 0; }
+  .step-tag { display: inline-block; font-size: 10px; font-weight: 500; border-radius: 4px; padding: 1px 6px; margin-bottom: 3px; border: 0.5px solid; }
+  .step-label { font-size: 11.5px; font-weight: 600; color: #111; margin-bottom: 2px; }
+  .step-desc { font-size: 11px; color: #666; line-height: 1.4; }
+  .twait { font-size: 10px; font-weight: 500; color: #999; margin-bottom: 3px; display: flex; align-items: center; gap: 4px; }
+  .twait-dot { width: 5px; height: 5px; border-radius: 50%; background: #bbb; }
+
+  .nav { display: flex; gap: 8px; margin-top: 14px; }
+  .nav button { font-size: 12px; padding: 7px 16px; border-radius: 8px; cursor: pointer; border: 0.5px solid #ccc; background: #fff; color: #111; transition: background .15s; font-family: inherit; }
+  .nav button:hover { background: #eee; }
+  .nav button:disabled { opacity: .35; cursor: default; }
+  .nav button.primary { background: #075e54; color: #fff; border-color: #075e54; }
+  .nav button.primary:hover { background: #054d45; }
+
+  /* ── Mobile responsive ── */
+  @media (max-width: 700px) {
+    body { padding: .5rem; }
+    .scene { flex-direction: column; gap: 16px; }
+    .phone-wrap { width: 100%; max-width: 360px; margin: 0 auto; }
+    .right-panel { width: 100%; }
+    .main-tabs { gap: 0; }
+    .main-tab { padding: 8px 12px; font-size: 11.5px; }
+    .page-header h1 { font-size: 16px; }
+    .messages { max-height: 380px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="page-header">
+    <h1>Cafaz Corretora — Fluxos Automatizados</h1>
+    <p>Kommo CRM · SalesBot · WhatsApp</p>
+  </div>
+
+  <div class="main-tabs">
+    <button class="main-tab active" onclick="switchMain('prevendas', this)">Pré-vendas · Qualificação</button>
+    <button class="main-tab" onclick="switchMain('subfluxos', this)">Sub-fluxos · Especialização</button>
+  </div>
+
+  <!-- ===== PAINEL 1: PRÉ-VENDAS ===== -->
+  <div class="funnel-panel active" id="panel-prevendas">
+    <div class="scene">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="wapp-header">
+              <div class="avatar">CC</div>
+              <div style="flex:1">
+                <div class="header-name">Cafaz Corretora</div>
+                <div class="header-sub" id="pv-status">SalesBot · digitando...</div>
+              </div>
+            </div>
+            <div class="messages" id="pv-msgs"></div>
+          </div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="branch-row" id="pv-branches"></div>
+        <div class="steps" id="pv-steps"></div>
+        <div class="nav">
+          <button id="pv-prev" disabled onclick="pvGo(pvCur-1)">Anterior</button>
+          <button id="pv-next" class="primary" onclick="pvGo(pvCur+1)">Próximo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PAINEL 2: SUB-FLUXOS ===== -->
+  <div class="funnel-panel" id="panel-subfluxos">
+    <div class="scene">
+      <div class="phone-wrap">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="wapp-header">
+              <div class="avatar">CC</div>
+              <div style="flex:1">
+                <div class="header-name">Cafaz Corretora</div>
+                <div class="header-sub" id="sf-status">SalesBot · digitando...</div>
+              </div>
+            </div>
+            <div class="messages" id="sf-msgs"></div>
+          </div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="branch-row" id="sf-branches"></div>
+        <div class="steps" id="sf-steps"></div>
+        <div class="nav">
+          <button id="sf-prev" disabled onclick="sfGo(sfCur-1)">Anterior</button>
+          <button id="sf-next" class="primary" onclick="sfGo(sfCur+1)">Próximo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ── helpers ── */
+function switchMain(id, el) {
+  document.querySelectorAll('.funnel-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+function renderMsgs(msgs, areaId, delay) {
+  const area = document.getElementById(areaId);
+  area.innerHTML = '';
+  let d = delay || 0;
+  msgs.forEach(m => {
+    if (m.type === 'silence') {
+      const pill = document.createElement('div');
+      pill.className = 'msg-row silence-pill';
+      pill.textContent = m.html;
+      area.appendChild(pill);
+      setTimeout(() => pill.classList.add('visible'), d); d += 100; return;
+    }
+    if (m.type === 'typing') {
+      const t = document.createElement('div');
+      t.className = 'msg-row typing-indicator';
+      t.innerHTML = '<span></span><span></span><span></span>';
+      area.appendChild(t);
+      setTimeout(() => t.classList.add('visible'), d); d += 600;
+      setTimeout(() => t.remove(), d); return;
+    }
+    if (m.type === 'bot' && m.evo) {
+      const et = document.createElement('div'); et.className = 'evo-tag'; et.textContent = m.evo; area.appendChild(et);
+    }
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (m.type === 'bot' ? 'bot' : 'user');
+    const bub = document.createElement('div');
+    bub.className = 'bubble ' + (m.type === 'bot' ? 'bot' : 'user');
+    bub.innerHTML = m.html + '<span class="btime">' + m.time + (m.type === 'user' ? ' <span class="tick">✓✓</span>' : '') + '</span>';
+    row.appendChild(bub); area.appendChild(row);
+    setTimeout(() => row.classList.add('visible'), d); d += 120;
+  });
+  setTimeout(() => { area.scrollTop = area.scrollHeight; }, d + 200);
+}
+
+/* ════════════════════════════════════
+   MENU PRINCIPAL DE OPÇÕES
+════════════════════════════════════ */
+const MENU_PRINCIPAL = '<div class="options">'
+  +'<span class="opt"><span class="opt-num">1</span><span>Seguros para Você e sua Família</span></span>'
+  +'<span class="opt"><span class="opt-num">2</span><span>Seguros para Empresa ou Condomínio</span></span>'
+  +'<span class="opt"><span class="opt-num">3</span><span>Consórcios</span></span>'
+  +'<span class="opt"><span class="opt-num">4</span><span>Planos de Saúde</span></span>'
+  +'<span class="opt"><span class="opt-num">5</span><span>Outros Serviços</span></span>'
+  +'</div>';
+
+/* ════════════════════════════════════
+   PAINEL 1: PRÉ-VENDAS
+════════════════════════════════════ */
+const PV_BRANCHES = {
+  main: {
+    label: 'Fluxo principal', color: '#3B8BD4',
+    steps: [
+      {
+        dot:'#3B8BD4',
+        tag:{t:'Etapa 1 · Contato Inicial',bg:'#E6F1FB',c:'#185FA5',b:'#B5D4F4'},
+        label:'Boas-vindas e pré-qualificação',
+        desc:'Lead entra no fluxo. Bot apresenta a Cafaz e oferece 5 opções de serviço.',
+        wait:null,
+        messages:[
+          {type:'bot',evo:'SalesBot · Etapa 1',time:'10:32',html:'Olá! Seja bem-vindo(a) à <b>Cafaz Corretora!</b> 🚀<br><br>Estamos aqui para proteger o que é mais importante para você. Para que eu possa te encaminhar para o consultor especialista e agilizar seu atendimento, qual dessas soluções você busca hoje?<br><br>Por favor, digite o número da opção desejada:'+MENU_PRINCIPAL+'<br>Se preferir, pode descrever brevemente o que precisa!'}
+        ]
+      },
+      {
+        dot:'#888780',
+        tag:{t:'Sem resposta · 1ª Tentativa',bg:'#F1EFE8',c:'#5F5E5A',b:'#D3D1C7'},
+        label:'1ª Tentativa de reativação',
+        desc:'Lead não responde. Bot reenvia com nova abordagem.',
+        wait:'Silêncio — sem resposta',
+        messages:[
+          {type:'silence',html:'Lead não respondeu ao contato inicial'},
+          {type:'bot',evo:'SalesBot · 1ª Tentativa',time:'11:32',html:'Olá novamente! Percebemos que você iniciou um contato conosco na Cafaz Corretora, mas ainda não conseguimos avançar. Você ainda está por aí? 😊<br><br>Gostaríamos muito de te ajudar a encontrar a melhor proteção ou investimento. Se ainda tiver interesse, basta escolher uma das opções acima ou me dizer como podemos te ajudar!'}
+        ]
+      },
+      {
+        dot:'#888780',
+        tag:{t:'Sem resposta · 2ª Tentativa',bg:'#F1EFE8',c:'#5F5E5A',b:'#D3D1C7'},
+        label:'2ª Tentativa de reativação',
+        desc:'Ainda sem resposta. Bot reforça disponibilidade da equipe.',
+        wait:'Silêncio — sem resposta',
+        messages:[
+          {type:'silence',html:'Lead não respondeu à 1ª tentativa'},
+          {type:'bot',evo:'SalesBot · 2ª Tentativa',time:'+24h',html:'Oi! Passando apenas para garantir que você recebeu nossa mensagem anterior. Na <b>Cafaz Corretora</b>, temos soluções personalizadas para cada necessidade.<br><br>Há algo específico que você gostaria de esclarecer ou prefere que um de nossos consultores te ligue? Estamos à disposição!'}
+        ]
+      },
+      {
+        dot:'#E24B4A',
+        tag:{t:'Sem resposta · 3ª Tentativa (Final)',bg:'#FCEBEB',c:'#A32D2D',b:'#F7C1C1'},
+        label:'Última tentativa · encerramento',
+        desc:'Sem resposta após múltiplas tentativas. Bot encerra com porta aberta.',
+        wait:'Silêncio — sem resposta',
+        messages:[
+          {type:'silence',html:'Lead não respondeu à 2ª tentativa'},
+          {type:'bot',evo:'SalesBot · Última Tentativa',time:'+48h',html:'Olá! Esta é a nossa última tentativa de contato por aqui. Vimos que você demonstrou interesse em nossas soluções, mas não conseguimos conversar.<br><br>Vou encerrar este atendimento por enquanto para não lotar sua caixa de mensagens, mas saiba que as portas da <b>Cafaz Corretora</b> estarão sempre abertas para você. Caso mude de ideia, é só nos chamar! Tenha um excelente dia! 🚀'}
+        ]
+      }
+    ]
+  },
+  respondeu: {
+    label: 'Lead responde', color: '#1D9E75',
+    steps: [
+      {
+        dot:'#3B8BD4',
+        tag:{t:'Etapa 1 · Contato Inicial',bg:'#E6F1FB',c:'#185FA5',b:'#B5D4F4'},
+        label:'Boas-vindas e pré-qualificação',
+        desc:'Lead recebe a mensagem inicial com 5 opções.',
+        wait:null,
+        messages:[
+          {type:'bot',evo:'SalesBot · Etapa 1',time:'10:32',html:'Olá! Seja bem-vindo(a) à <b>Cafaz Corretora!</b> 🚀<br><br>Estamos aqui para proteger o que é mais importante para você. Para que eu possa te encaminhar para o consultor especialista e agilizar seu atendimento, qual dessas soluções você busca hoje?'+MENU_PRINCIPAL+'<br>Se preferir, pode descrever brevemente o que precisa!'}
+        ]
+      },
+      {
+        dot:'#1D9E75',
+        tag:{t:'Lead responde · Opção 1',bg:'#E1F5EE',c:'#0F6E56',b:'#9FE1CB'},
+        label:'Lead escolhe uma opção',
+        desc:'Responde "1". Bot inicia sub-fluxo de Seguros Pessoa Física.',
+        wait:null,
+        messages:[
+          {type:'user',time:'10:35',html:'1'},
+          {type:'bot',evo:'Sub-fluxo 1 · Seguros PF',time:'10:35',html:'Entendido! Para qual tipo de seguro pessoal ou familiar você busca proteção? Por favor, digite o número:<div class="options"><span class="opt"><span class="opt-num">1</span><span>Seguro de Vida</span></span><span class="opt"><span class="opt-num">2</span><span>Seguro Auto</span></span><span class="opt"><span class="opt-num">3</span><span>Seguro Residencial</span></span><span class="opt"><span class="opt-num">4</span><span>Seguro Viagem</span></span><span class="opt"><span class="opt-num">5</span><span>Previdência Privada</span></span><span class="opt"><span class="opt-num">6</span><span>Plano de Saúde Pet</span></span></div><br>Se já souber, me diga também seu CPF para agilizar a cotação!'}
+        ]
+      },
+      {
+        dot:'#D85A30',
+        tag:{t:'Qualificação · Coleta de dados',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+        label:'Coleta de informações específicas',
+        desc:'Bot coleta dados para cotação e encaminha ao consultor especialista.',
+        wait:null,
+        messages:[
+          {type:'user',time:'10:37',html:'2'},
+          {type:'bot',evo:'Qualificação · Seguro Auto',time:'10:37',html:'Ótima escolha! Para agilizar sua cotação de <b>Seguro Auto</b>, me informa:<div class="qs"><span class="q"><span>🚗</span><span><b>Qual o modelo e ano do seu veículo?</b></span></span><span class="q"><span>📋</span><span><b>Qual seu CPF?</b></span></span></div><br>Com essas informações, nosso consultor especialista já chega preparado!'}
+        ]
+      },
+      {
+        dot:'#7F77DD',
+        tag:{t:'Etapa 5 · Transbordo',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+        label:'Encaminhamento ao consultor',
+        desc:'Sistema identifica opção, atribui ao especialista e notifica o colaborador.',
+        wait:null,
+        messages:[
+          {type:'user',time:'10:39',html:'Honda Civic 2022, CPF 123.456.789-00'},
+          {type:'bot',evo:'Transbordo · Consultor PF',time:'10:39',html:'Perfeito! ✅ Todas as suas informações foram registradas.<br><br>Estou encaminhando você agora para o nosso <b>Consultor de Seguros Pessoa Física</b>, que é especialista em Seguro Auto.<br><br>Ele já tem todos os seus dados e vai entrar em contato em instantes. Obrigado pela confiança na <b>Cafaz Corretora</b>! 🚀'}
+        ]
+      }
+    ]
+  }
+};
+
+let pvBranch = 'main', pvCur = 0;
+function pvSteps() { return PV_BRANCHES[pvBranch].steps; }
+
+function pvRenderBranches() {
+  const row = document.getElementById('pv-branches'); row.innerHTML = '';
+  Object.entries(PV_BRANCHES).forEach(([k, b]) => {
+    const isActive = k === pvBranch;
+    const btn = document.createElement('button'); btn.className = 'branch-btn';
+    btn.textContent = b.label;
+    btn.style.cssText = 'background:'+(isActive ? b.color : '#fff')+';color:'+(isActive ? '#fff' : b.color)+';border-color:'+b.color;
+    btn.onclick = () => { pvBranch = k; pvCur = 0; pvRenderBranches(); pvRenderSteps(); pvRenderMsgs(); pvUpdateNav(); };
+    row.appendChild(btn);
+  });
+}
+
+function pvRenderSteps() {
+  const list = document.getElementById('pv-steps'); list.innerHTML = '';
+  pvSteps().forEach((s, i) => {
+    const isLast = i === pvSteps().length - 1, isActive = i === pvCur, isPast = i < pvCur;
+    const el = document.createElement('div'); el.className = 'step' + (isActive ? ' active' : '');
+    el.onclick = () => pvGo(i);
+    const waitHtml = s.wait ? '<div class="twait"><span class="twait-dot"></span>'+s.wait+'</div>' : '';
+    el.innerHTML = '<div class="step-dot-col"><div class="step-dot" style="background:'+(isPast||isActive?s.dot:'#ccc')+'"></div>'
+      +(!isLast?'<div class="step-line" style="'+(isPast?'background:'+s.dot:'')+'"></div>':'')
+      +'</div><div class="step-body">'+waitHtml
+      +'<div class="step-tag" style="background:'+s.tag.bg+';color:'+s.tag.c+';border-color:'+s.tag.b+'">'+s.tag.t+'</div>'
+      +'<div class="step-label">'+s.label+'</div>'
+      +'<div class="step-desc">'+s.desc+'</div></div>';
+    list.appendChild(el);
+  });
+}
+
+function pvRenderMsgs() {
+  const all = []; for (let i = 0; i <= pvCur; i++) pvSteps()[i].messages.forEach(m => all.push(m));
+  renderMsgs(all, 'pv-msgs');
+}
+
+function pvUpdateNav() {
+  document.getElementById('pv-prev').disabled = pvCur === 0;
+  const nb = document.getElementById('pv-next');
+  nb.disabled = pvCur === pvSteps().length - 1;
+  nb.textContent = pvCur === pvSteps().length - 1 ? 'Concluído' : 'Próximo';
+  document.getElementById('pv-status').textContent = pvCur === pvSteps().length - 1 ? 'SalesBot · online' : 'SalesBot · digitando...';
+}
+
+function pvGo(n) {
+  if (n < 0 || n >= pvSteps().length) return;
+  pvCur = n; pvRenderSteps(); pvRenderMsgs(); pvUpdateNav();
+}
+
+/* ════════════════════════════════════
+   PAINEL 2: SUB-FLUXOS
+════════════════════════════════════ */
+const SF_SHARED = [
+  {
+    dot:'#3B8BD4',
+    tag:{t:'Etapa 1 · Contato Inicial',bg:'#E6F1FB',c:'#185FA5',b:'#B5D4F4'},
+    label:'Boas-vindas e triagem',
+    desc:'Lead entra no fluxo e recebe as 5 opções de serviço.',
+    messages:[{type:'bot',evo:'SalesBot · Etapa 1',time:'10:32',html:'Olá! Seja bem-vindo(a) à <b>Cafaz Corretora!</b> 🚀<br><br>Para que eu possa te encaminhar para o consultor especialista, qual dessas soluções você busca hoje?'+MENU_PRINCIPAL+'<br>Se preferir, pode descrever brevemente o que precisa!'}]
+  }
+];
+
+const SF_PATHS = {
+  pf: {
+    label:'1 · Seguros PF', color:'#3B8BD4',
+    qualify:{
+      dot:'#3B8BD4',
+      tag:{t:'Sub-fluxo 1 · Seguros PF',bg:'#E6F1FB',c:'#185FA5',b:'#B5D4F4'},
+      label:'Seguros Pessoa Física',
+      desc:'Responde "1". Bot apresenta 6 tipos de seguro pessoal/familiar.',
+      messages:[
+        {type:'user',time:'10:34',html:'1'},
+        {type:'bot',evo:'Sub-fluxo 1',time:'10:34',html:'Entendido! Para qual tipo de seguro pessoal ou familiar você busca proteção? Por favor, digite o número:<div class="options"><span class="opt"><span class="opt-num">1</span><span>Seguro de Vida</span></span><span class="opt"><span class="opt-num">2</span><span>Seguro Auto</span></span><span class="opt"><span class="opt-num">3</span><span>Seguro Residencial</span></span><span class="opt"><span class="opt-num">4</span><span>Seguro Viagem</span></span><span class="opt"><span class="opt-num">5</span><span>Previdência Privada</span></span><span class="opt"><span class="opt-num">6</span><span>Plano de Saúde Pet</span></span></div><br>Se já souber, me diga também seu CPF para agilizar a cotação!'}
+      ]
+    },
+    detail:{
+      dot:'#D85A30',
+      tag:{t:'Qualificação · Seguro Auto',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+      label:'Coleta detalhada de dados',
+      desc:'Lead escolhe sub-opção. Bot coleta modelo, ano e CPF.',
+      messages:[
+        {type:'user',time:'10:36',html:'2'},
+        {type:'bot',evo:'Qualificação',time:'10:36',html:'Ótimo! Para sua cotação de <b>Seguro Auto</b>, preciso de:<div class="qs"><span class="q"><span>🚗</span><span><b>Qual o modelo e ano do seu veículo?</b></span></span><span class="q"><span>📋</span><span><b>Qual seu CPF?</b></span></span></div>'}
+      ]
+    },
+    transbordo:{
+      dot:'#7F77DD',
+      tag:{t:'Transbordo · Consultor PF',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+      label:'Encaminhamento ao especialista',
+      desc:'Dados coletados. Bot encaminha ao Consultor de Seguros PF.',
+      messages:[
+        {type:'user',time:'10:38',html:'Honda Civic 2022, CPF 123.456.789-00'},
+        {type:'bot',evo:'Transbordo',time:'10:38',html:'Perfeito! ✅ Registrei tudo. Estou encaminhando para o <b>Consultor de Seguros Pessoa Física</b>. Ele já tem seus dados e entra em contato em instantes! 🚀'}
+      ]
+    }
+  },
+  pj: {
+    label:'2 · Seguros PJ', color:'#1D9E75',
+    qualify:{
+      dot:'#1D9E75',
+      tag:{t:'Sub-fluxo 2 · Seguros PJ',bg:'#E1F5EE',c:'#0F6E56',b:'#9FE1CB'},
+      label:'Seguros Empresa/Condomínio',
+      desc:'Responde "2". Bot apresenta 5 tipos de seguro empresarial.',
+      messages:[
+        {type:'user',time:'10:34',html:'2'},
+        {type:'bot',evo:'Sub-fluxo 2',time:'10:34',html:'Certo! Para qual tipo de seguro para sua empresa ou condomínio você busca proteção? Por favor, digite o número:<div class="options"><span class="opt"><span class="opt-num">1</span><span>Seguro Saúde Empresarial</span></span><span class="opt"><span class="opt-num">2</span><span>Seguro Empresarial (Patrimonial)</span></span><span class="opt"><span class="opt-num">3</span><span>Seguro Condomínio</span></span><span class="opt"><span class="opt-num">4</span><span>Seguro de Responsabilidade Civil</span></span><span class="opt"><span class="opt-num">5</span><span>Seguro Eventos</span></span></div><br>Se já souber, me diga também o CNPJ da empresa/condomínio para agilizar a cotação!'}
+      ]
+    },
+    detail:{
+      dot:'#D85A30',
+      tag:{t:'Qualificação · Saúde Empresarial',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+      label:'Coleta detalhada de dados',
+      desc:'Lead escolhe sub-opção. Bot coleta número de vidas e CNPJ.',
+      messages:[
+        {type:'user',time:'10:36',html:'1'},
+        {type:'bot',evo:'Qualificação',time:'10:36',html:'Para sua cotação de <b>Seguro Saúde Empresarial</b>, preciso saber:<div class="qs"><span class="q"><span>👥</span><span><b>Quantas vidas (funcionários e dependentes) seriam incluídas?</b></span></span><span class="q"><span>📋</span><span><b>Qual o CNPJ da empresa?</b></span></span></div>'}
+      ]
+    },
+    transbordo:{
+      dot:'#7F77DD',
+      tag:{t:'Transbordo · Consultor PJ',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+      label:'Encaminhamento ao especialista',
+      desc:'Dados coletados. Bot encaminha ao Consultor de Seguros PJ.',
+      messages:[
+        {type:'user',time:'10:38',html:'25 vidas, CNPJ 12.345.678/0001-90'},
+        {type:'bot',evo:'Transbordo',time:'10:38',html:'Perfeito! ✅ Registrei tudo. Estou encaminhando para o <b>Consultor de Seguros Pessoa Jurídica</b>. Ele já tem seus dados e entra em contato em instantes! 🚀'}
+      ]
+    }
+  },
+  consorcio: {
+    label:'3 · Consórcios', color:'#EF9F27',
+    qualify:{
+      dot:'#EF9F27',
+      tag:{t:'Sub-fluxo 3 · Consórcios',bg:'#FAEEDA',c:'#854F0B',b:'#FAC775'},
+      label:'Consórcios',
+      desc:'Responde "3". Bot apresenta 3 tipos de consórcio.',
+      messages:[
+        {type:'user',time:'10:34',html:'3'},
+        {type:'bot',evo:'Sub-fluxo 3',time:'10:34',html:'Excelente! Qual tipo de consórcio você tem em mente? Por favor, digite o número:<div class="options"><span class="opt"><span class="opt-num">1</span><span>Consórcio de Imóvel</span></span><span class="opt"><span class="opt-num">2</span><span>Consórcio de Veículo</span></span><span class="opt"><span class="opt-num">3</span><span>Consórcio de Serviços</span></span></div><br>Se já souber, me diga também o valor aproximado do bem ou serviço que você deseja adquirir!'}
+      ]
+    },
+    detail:{
+      dot:'#D85A30',
+      tag:{t:'Qualificação · Imóvel',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+      label:'Coleta detalhada de dados',
+      desc:'Lead escolhe sub-opção. Bot coleta valor e prazo desejado.',
+      messages:[
+        {type:'user',time:'10:36',html:'1'},
+        {type:'bot',evo:'Qualificação',time:'10:36',html:'Para sua cotação de <b>Consórcio de Imóvel</b>, preciso saber:<div class="qs"><span class="q"><span>🏠</span><span><b>Qual o valor aproximado do imóvel?</b></span></span><span class="q"><span>📅</span><span><b>Em quanto tempo pretende ser contemplado?</b></span></span></div>'}
+      ]
+    },
+    transbordo:{
+      dot:'#7F77DD',
+      tag:{t:'Transbordo · Consultor Consórcios',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+      label:'Encaminhamento ao especialista',
+      desc:'Dados coletados. Bot encaminha ao Consultor de Consórcios.',
+      messages:[
+        {type:'user',time:'10:38',html:'Imóvel de R$ 400 mil, prazo 60 meses'},
+        {type:'bot',evo:'Transbordo',time:'10:38',html:'Perfeito! ✅ Registrei tudo. Estou encaminhando para o <b>Consultor de Consórcios</b>. Ele já tem seus dados e entra em contato em instantes! 🚀'}
+      ]
+    }
+  },
+  saude: {
+    label:'4 · Planos de Saúde', color:'#D4537E',
+    qualify:{
+      dot:'#D4537E',
+      tag:{t:'Sub-fluxo 4 · Planos de Saúde',bg:'#FBEAF0',c:'#993556',b:'#F4C0D1'},
+      label:'Planos de Saúde',
+      desc:'Responde "4". Bot pergunta Individual/Familiar ou Empresarial.',
+      messages:[
+        {type:'user',time:'10:34',html:'4'},
+        {type:'bot',evo:'Sub-fluxo 4',time:'10:34',html:'Ótimo! Para quem você busca um plano de saúde? Por favor, digite o número:<div class="options"><span class="opt"><span class="opt-num">1</span><span>Individual / Familiar</span></span><span class="opt"><span class="opt-num">2</span><span>Empresarial</span></span></div><br>Se for empresarial, me diga quantas vidas seriam incluídas. Se for individual/familiar, qual a idade do(s) beneficiário(s)?'}
+      ]
+    },
+    detail:{
+      dot:'#D85A30',
+      tag:{t:'Qualificação · Individual/Familiar',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+      label:'Coleta detalhada de dados',
+      desc:'Lead escolhe sub-opção. Bot coleta idade e CEP.',
+      messages:[
+        {type:'user',time:'10:36',html:'1'},
+        {type:'bot',evo:'Qualificação',time:'10:36',html:'Para sua cotação de <b>Plano Individual/Familiar</b>, preciso saber:<div class="qs"><span class="q"><span>🎂</span><span><b>Qual a idade do(s) beneficiário(s)?</b></span></span><span class="q"><span>📍</span><span><b>Qual o CEP para cotação?</b></span></span></div>'}
+      ]
+    },
+    transbordo:{
+      dot:'#7F77DD',
+      tag:{t:'Transbordo · Consultor Saúde',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+      label:'Encaminhamento ao especialista',
+      desc:'Dados coletados. Bot encaminha ao Consultor de Planos de Saúde.',
+      messages:[
+        {type:'user',time:'10:38',html:'Beneficiários: 35 e 32 anos. CEP 60160-230'},
+        {type:'bot',evo:'Transbordo',time:'10:38',html:'Perfeito! ✅ Registrei tudo. Estou encaminhando para o <b>Consultor de Planos de Saúde</b>. Ele já tem seus dados e entra em contato em instantes! 🚀'}
+      ]
+    }
+  },
+  outros: {
+    label:'5 · Outros', color:'#888780',
+    qualify:{
+      dot:'#888780',
+      tag:{t:'Sub-fluxo 5 · Outros Serviços',bg:'#F1EFE8',c:'#5F5E5A',b:'#D3D1C7'},
+      label:'Outros Serviços',
+      desc:'Responde "5". Bot pede descrição do serviço desejado.',
+      messages:[
+        {type:'user',time:'10:34',html:'5'},
+        {type:'bot',evo:'Sub-fluxo 5',time:'10:34',html:'Entendido! Por favor, me diga qual outro serviço você busca para que eu possa te ajudar da melhor forma.<br><br>Por exemplo, você busca <b>Seguro Fiança Locatícia</b> ou <b>Seguro Equipamentos</b>?'}
+      ]
+    },
+    detail:{
+      dot:'#D85A30',
+      tag:{t:'Qualificação · Fiança Locatícia',bg:'#FAECE7',c:'#993C1D',b:'#F5C4B3'},
+      label:'Coleta detalhada de dados',
+      desc:'Lead informa o serviço. Bot coleta dados específicos.',
+      messages:[
+        {type:'user',time:'10:36',html:'Seguro Fiança Locatícia'},
+        {type:'bot',evo:'Qualificação',time:'10:36',html:'Para sua cotação de <b>Seguro Fiança Locatícia</b>, preciso saber:<div class="qs"><span class="q"><span>💰</span><span><b>Qual o valor do aluguel?</b></span></span><span class="q"><span>📋</span><span><b>Qual seu CPF?</b></span></span></div>'}
+      ]
+    },
+    transbordo:{
+      dot:'#7F77DD',
+      tag:{t:'Transbordo · Consultor Outros',bg:'#EEEDFE',c:'#534AB7',b:'#AFA9EC'},
+      label:'Encaminhamento ao especialista',
+      desc:'Dados coletados. Bot encaminha ao Consultor de Outros Seguros.',
+      messages:[
+        {type:'user',time:'10:38',html:'Aluguel R$ 2.500, CPF 987.654.321-00'},
+        {type:'bot',evo:'Transbordo',time:'10:38',html:'Perfeito! ✅ Registrei tudo. Estou encaminhando para o <b>Consultor de Outros Seguros</b>. Ele já tem seus dados e entra em contato em instantes! 🚀'}
+      ]
+    }
+  }
+};
+
+function sfGetSteps(path) {
+  const p = SF_PATHS[path];
+  return [...SF_SHARED, p.qualify, p.detail, p.transbordo];
+}
+
+let sfPath = 'pf', sfCur = 0;
+
+function sfRenderBranches() {
+  const row = document.getElementById('sf-branches'); row.innerHTML = '';
+  Object.entries(SF_PATHS).forEach(([k, b]) => {
+    const isActive = k === sfPath;
+    const btn = document.createElement('button'); btn.className = 'branch-btn';
+    btn.textContent = b.label;
+    btn.style.cssText = 'background:'+(isActive ? b.color : '#fff')+';color:'+(isActive ? '#fff' : b.color)+';border-color:'+b.color;
+    btn.onclick = () => { sfPath = k; sfCur = 0; sfRenderBranches(); sfRenderSteps(); sfRenderMsgs(); sfUpdateNav(); };
+    row.appendChild(btn);
+  });
+}
+
+function sfRenderSteps() {
+  const steps = sfGetSteps(sfPath);
+  const list = document.getElementById('sf-steps'); list.innerHTML = '';
+  steps.forEach((s, i) => {
+    const isLast = i === steps.length - 1, isActive = i === sfCur, isPast = i < sfCur;
+    const el = document.createElement('div'); el.className = 'step' + (isActive ? ' active' : '');
+    el.onclick = () => sfGo(i);
+    el.innerHTML = '<div class="step-dot-col"><div class="step-dot" style="background:'+(isPast||isActive?s.dot:'#ccc')+'"></div>'
+      +(!isLast?'<div class="step-line" style="'+(isPast?'background:'+s.dot:'')+'"></div>':'')
+      +'</div><div class="step-body">'
+      +'<div class="step-tag" style="background:'+s.tag.bg+';color:'+s.tag.c+';border-color:'+s.tag.b+'">'+s.tag.t+'</div>'
+      +'<div class="step-label">'+s.label+'</div>'
+      +'<div class="step-desc">'+s.desc+'</div></div>';
+    list.appendChild(el);
+  });
+}
+
+function sfRenderMsgs() {
+  const steps = sfGetSteps(sfPath);
+  const all = []; for (let i = 0; i <= sfCur; i++) steps[i].messages.forEach(m => all.push(m));
+  renderMsgs(all, 'sf-msgs');
+}
+
+function sfUpdateNav() {
+  const steps = sfGetSteps(sfPath);
+  document.getElementById('sf-prev').disabled = sfCur === 0;
+  const nb = document.getElementById('sf-next');
+  nb.disabled = sfCur === steps.length - 1;
+  nb.textContent = sfCur === steps.length - 1 ? 'Concluído' : 'Próximo';
+  document.getElementById('sf-status').textContent = sfCur === steps.length - 1 ? 'SalesBot · online' : 'SalesBot · digitando...';
+}
+
+function sfGo(n) {
+  const steps = sfGetSteps(sfPath);
+  if (n < 0 || n >= steps.length) return;
+  sfCur = n; sfRenderSteps(); sfRenderMsgs(); sfUpdateNav();
+}
+
+/* ── init ── */
+pvRenderBranches(); pvRenderSteps(); pvRenderMsgs(); pvUpdateNav();
+sfRenderBranches(); sfRenderSteps(); sfRenderMsgs(); sfUpdateNav();
+</script>
+</body>
+</html>
